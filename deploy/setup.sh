@@ -17,14 +17,19 @@ echo "== Nota Spese: installazione su Azure =="
 az account show --query "{abbonamento:name, tenant:tenantId}" -o table
 read -rp "Procedo su questo abbonamento? [s/N] " ok; [[ "${ok,,}" == "s" ]] || exit 1
 read -rp "Email degli amministratori (vedono le spese di tutti), separate da virgola: " ADMIN_EMAILS
-read -rp "Regione Azure [westeurope]: " LOCATION; LOCATION=${LOCATION:-westeurope}
+read -rp "Regione Azure [italynorth]: " LOCATION; LOCATION=${LOCATION:-italynorth}
 
-SUFFIX=$(tr -dc 'a-z0-9' </dev/urandom | head -c 5)
+SUFFIX=$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n' | cut -c1-5)
 RG="rg-nota-spese"
 ST="notaspese${SUFFIX}"
 DI="notaspese-ocr-${SUFFIX}"
 APP="nota-spese-${SUFFIX}"
 TENANT_ID=$(az account show --query tenantId -o tsv)
+
+echo "-> Attivo i servizi Azure necessari sull'abbonamento (solo la prima volta richiede qualche minuto)"
+for NS in Microsoft.Web Microsoft.Storage Microsoft.CognitiveServices Microsoft.Insights Microsoft.OperationalInsights; do
+  az provider register -n "$NS" --wait -o none
+done
 
 echo "-> Gruppo di risorse $RG ($LOCATION)"
 az group create -n "$RG" -l "$LOCATION" -o none
@@ -35,19 +40,24 @@ az storage account create -n "$ST" -g "$RG" -l "$LOCATION" --sku Standard_LRS --
 ST_CONN=$(az storage account show-connection-string -n "$ST" -g "$RG" --query connectionString -o tsv)
 
 echo "-> Lettura scontrini (Document Intelligence) $DI"
-if ! az cognitiveservices account create -n "$DI" -g "$RG" -l "$LOCATION" --kind FormRecognizer --sku F0 \
-      --custom-domain "$DI" --yes -o none 2>/dev/null; then
-  echo "   Piano gratuito F0 non disponibile (ne esiste già uno nell'abbonamento): uso il piano S0 a consumo."
-  az cognitiveservices account create -n "$DI" -g "$RG" -l "$LOCATION" --kind FormRecognizer --sku S0 \
-    --custom-domain "$DI" --yes -o none
-fi
+DI_OK=0
+for DI_LOC in "$LOCATION" francecentral swedencentral northeurope germanywestcentral; do
+  for SKU in F0 S0; do
+    if az cognitiveservices account create -n "$DI" -g "$RG" -l "$DI_LOC" --kind FormRecognizer --sku "$SKU" \
+         --custom-domain "$DI" --yes -o none 2>/dev/null; then
+      echo "   Creato in $DI_LOC (piano $SKU)"; DI_OK=1; break 2
+    fi
+  done
+done
+[[ $DI_OK == 1 ]] || { echo "Impossibile creare Document Intelligence in nessuna regione."; exit 1; }
 DI_ENDPOINT=$(az cognitiveservices account show -n "$DI" -g "$RG" --query properties.endpoint -o tsv)
 DI_KEY=$(az cognitiveservices account keys list -n "$DI" -g "$RG" --query key1 -o tsv)
 
 echo "-> Function App $APP (Flex Consumption, Node 22)"
 az functionapp create -g "$RG" -n "$APP" --storage-account "$ST" --flexconsumption-location "$LOCATION" \
   --runtime node --runtime-version 22 -o none
-HOST=$(az functionapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv)
+HOST=$(az webapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv)
+[[ -n "$HOST" ]] || { echo "Indirizzo della Function App non trovato."; exit 1; }
 
 echo "-> Registrazione app in Microsoft Entra ID"
 APP_ID=$(az ad app create --display-name "Nota Spese" --sign-in-audience AzureADMyOrg \
@@ -69,11 +79,23 @@ az functionapp config appsettings set -g "$RG" -n "$APP" -o none --settings \
   "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET=$SECRET" "ADMIN_EMAILS=$ADMIN_EMAILS"
 
 echo "-> Accesso con account Microsoft aziendale"
-az webapp auth microsoft update -g "$RG" -n "$APP" --client-id "$APP_ID" \
-  --client-secret-setting-name MICROSOFT_PROVIDER_AUTHENTICATION_SECRET \
-  --issuer "https://login.microsoftonline.com/$TENANT_ID/v2.0" --yes -o none
-az webapp auth update -g "$RG" -n "$APP" --enabled true --action RedirectToLoginPage \
-  --redirect-provider azureactivedirectory -o none
+SUB_ID=$(az account show --query id -o tsv)
+cat > /tmp/notaspese-auth.json <<JSON
+{ "properties": {
+  "platform": { "enabled": true },
+  "globalValidation": { "requireAuthentication": true, "unauthenticatedClientAction": "RedirectToLoginPage",
+                        "redirectToProvider": "azureactivedirectory" },
+  "identityProviders": { "azureActiveDirectory": { "enabled": true,
+    "registration": { "openIdIssuer": "https://login.microsoftonline.com/$TENANT_ID/v2.0", "clientId": "$APP_ID",
+                      "clientSecretSettingName": "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET" },
+    "validation": { "allowedAudiences": ["api://$APP_ID", "$APP_ID"] } } },
+  "login": { "tokenStore": { "enabled": false } },
+  "httpSettings": { "requireHttps": true }
+} }
+JSON
+az rest --method put --body @/tmp/notaspese-auth.json -o none \
+  --url "https://management.azure.com/subscriptions/$SUB_ID/resourceGroups/$RG/providers/Microsoft.Web/sites/$APP/config/authsettingsV2?api-version=2023-12-01"
+rm -f /tmp/notaspese-auth.json
 
 cat > "$STATE" <<ENV
 RG=$RG
