@@ -1,0 +1,7 @@
+node_modules/
+local.settings.json
+*.zip
+.DS_Store
+test-output.pdf
+deploy/azure.env
+.build/
