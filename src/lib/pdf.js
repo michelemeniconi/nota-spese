@@ -10,6 +10,8 @@ const M = 46;
 const INK = rgb(0.094, 0.129, 0.169);
 const MUTED = rgb(0.365, 0.416, 0.471);
 const LINE = rgb(0.85, 0.87, 0.9);
+const hex = (h) => { const n = parseInt(String(h || '#18212b').slice(1), 16); return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+const { PRINT_COLORS } = require('./report');
 
 // Standard PDF fonts only cover WinAnsi; replace anything else so a stray emoji
 // or non-Latin character in a merchant name never breaks the whole PDF.
@@ -59,13 +61,16 @@ async function buildPdf(rep, loadPhoto) {
   const newPage = () => { page = pdf.addPage(A4); y = A4[1] - M; };
   const need = (h) => { if (y - h < M) newPage(); };
 
-  text(rep.title, M, 22, bold); y -= 20;
+  const ACC = hex(rep.accent);
+  page.drawRectangle({ x: 0, y: A4[1] - 8, width: W, height: 8, color: ACC });
+  text(rep.title, M, 22, bold, ACC); y -= 20;
   text(rep.person, M, 12, font, MUTED); y -= 34;
 
   const cols = { name: M, date: 318, cat: 392, amt: W - M };
   for (const s of rep.sections) {
     need(60);
-    text(`${s.label}  (${s.items.length})`, M, 13, bold); y -= 8;
+    page.drawRectangle({ x: M, y: y - 1, width: 4, height: 12, color: hex(PRINT_COLORS[s.color] || rep.accent) });
+    text(`${s.label}  (${s.items.length})`, M + 10, 13, bold); y -= 8;
     page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: LINE }); y -= 16;
     if (!s.items.length) { text('Nessuna spesa', M, 10, font, MUTED); y -= 16; }
     for (const r of s.items) {
@@ -91,6 +96,7 @@ async function buildPdf(rep, loadPhoto) {
   for (const s of rep.sections) {
     for (const r of s.items) {
       newPage();
+      page.drawRectangle({ x: 0, y: A4[1] - 8, width: W, height: 8, color: hex(PRINT_COLORS[s.color] || rep.accent) });
       text(`${s.label}  ·  ${r.name}`, M, 14, bold, INK, { maxW: W - 2 * M }); y -= 18;
       text(`${fmtDate(r.date)}  ·  ${r.category}  ·  ${money(r.amount)}`, M, 11, font, MUTED); y -= 16;
       try {

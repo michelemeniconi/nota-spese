@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nota Spese</title>
-<meta name="theme-color" content="#18212b">
+<meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1217" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nota Spese">
@@ -16,33 +17,52 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/styles.css">
+<script>
+/* Apply the saved look before first paint, so the page doesn't flash the default colours. */
+try { const t = JSON.parse(localStorage.getItem('ns-theme') || 'null');
+  if (t) { if (t.mode && t.mode !== 'auto') document.documentElement.dataset.theme = t.mode;
+    if (t.accent) document.documentElement.style.setProperty('--acc', `var(--col-${t.accent})`); } } catch (e) {}
+</script>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="who"><small>Nota spese</small><h1 id="who">…</h1></div>
-    <div class="actions">
-      <button class="chip" id="btnAdmin" hidden>Azienda</button>
-      <button class="chip" id="btnRecap">Recap e PDF</button>
-      <button class="chip icon" id="btnSettings" aria-label="Impostazioni">⚙︎</button>
-    </div>
+    <button class="me" id="btnMe" type="button" aria-label="Il tuo account">
+      <span class="avatar" id="avatar">·</span>
+      <span class="me-txt"><small id="hello">Nota spese</small><h1 id="who">…</h1></span>
+    </button>
+    <button class="iconbtn" id="btnAdmin" type="button" aria-label="Vista azienda" title="Vista azienda" hidden></button>
+    <button class="iconbtn" id="btnSettings" type="button" aria-label="Impostazioni" title="Impostazioni"></button>
   </header>
 
   <nav class="month" aria-label="Mese">
-    <button id="prevM" aria-label="Mese precedente">‹</button>
+    <button id="prevM" type="button" aria-label="Mese precedente"></button>
     <strong id="monthLbl">—</strong>
-    <button id="nextM" aria-label="Mese successivo">›</button>
+    <button id="nextM" type="button" aria-label="Mese successivo"></button>
   </nav>
 
-  <div class="totals" id="tabs" role="tablist"></div>
-  <div class="grand"><span id="sentLbl">Totale mese</span><b class="mono" id="totAll">€ 0,00</b></div>
+  <section class="hero" aria-label="Riepilogo del mese">
+    <div>
+      <div class="lbl" id="heroLbl">Totale del mese</div>
+      <div class="big mono" id="totAll">€ 0,00</div>
+      <div class="sub" id="heroSub">&nbsp;</div>
+    </div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="legend" id="legend"></div>
+    <button class="pill-status" id="sendStatus" type="button"></button>
+  </section>
 
-  <div id="status" class="status" role="status" hidden></div>
+  <div class="filters" id="filters" role="toolbar" aria-label="Filtra per sezione"></div>
   <section class="list" id="list" aria-live="polite"></section>
-  <p class="note" id="autoNote"></p>
 </div>
 
-<div class="fab"><label for="camInput"><span aria-hidden="true">📷</span> Fotografa scontrino<input id="camInput" type="file" accept="image/*" capture="environment"></label></div>
+<div class="dock">
+  <div class="dock-in">
+    <button class="dockbtn" id="btnRecap" type="button"></button>
+    <label class="dockbtn gal" id="galBtn" title="Scegli dalla galleria" aria-label="Scegli una foto dalla galleria"><input id="galInput" type="file" accept="image/*"></label>
+    <label class="cam" id="camBtn"><input id="camInput" type="file" accept="image/*" capture="environment"></label>
+  </div>
+</div>
 
 <div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <script src="/app.js"></script>

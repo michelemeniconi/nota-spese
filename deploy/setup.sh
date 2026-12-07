@@ -88,6 +88,7 @@ cat > /tmp/notaspese-auth.json <<JSON
   "identityProviders": { "azureActiveDirectory": { "enabled": true,
     "registration": { "openIdIssuer": "https://login.microsoftonline.com/$TENANT_ID/v2.0", "clientId": "$APP_ID",
                       "clientSecretSettingName": "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET" },
+    "login": { "loginParameters": ["prompt=select_account"] },
     "validation": { "allowedAudiences": ["api://$APP_ID", "$APP_ID"] } } },
   "login": { "tokenStore": { "enabled": false } },
   "httpSettings": { "requireHttps": true }

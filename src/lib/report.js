@@ -7,6 +7,12 @@ const { monthLabelCap, fmtDate } = require('./dates');
 const CATEGORIES = ['Ristorante', 'Bar', 'Carburante', 'Pedaggi', 'Parcheggio', 'Trasporti',
   'Hotel', 'Spesa', 'Materiali', 'Altro'];
 
+const ACCENTS = ['oceano', 'smeraldo', 'ambra', 'viola', 'corallo', 'grafite'];
+const SECTION_COLORS = ['oceano', 'ambra', 'smeraldo', 'viola', 'corallo', 'petrolio', 'rosa', 'grafite'];
+// Print colours for the PDF (light theme values).
+const PRINT_COLORS = { oceano: '#1f5f8b', smeraldo: '#1e7a5a', ambra: '#b5651d', viola: '#6b4fa3', corallo: '#c2412d',
+  grafite: '#3a4552', petrolio: '#2f7a85', rosa: '#a33a5c' };
+
 const DEFAULT_SECTIONS = [
   { id: 'corp', label: 'Carta aziendale' },
   { id: 'pers', label: 'Spese personali' },
@@ -29,7 +35,7 @@ function round2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
  */
 function buildReport(profile, receipts, month) {
   const sections = (profile.sections && profile.sections.length ? profile.sections : DEFAULT_SECTIONS)
-    .map((s) => ({ id: s.id, label: s.label, items: [], total: 0 }));
+    .map((s) => ({ id: s.id, label: s.label, color: s.color, items: [], total: 0 }));
   const byId = Object.fromEntries(sections.map((s) => [s.id, s]));
 
   // Receipts whose section was removed from the settings are kept in a fallback group,
@@ -57,6 +63,7 @@ function buildReport(profile, receipts, month) {
     month,
     title: `Nota spese ${monthLabelCap(month)}`,
     person: profile.reportName || profile.displayName || '',
+    accent: PRINT_COLORS[(profile.theme && profile.theme.accent) || 'oceano'] || PRINT_COLORS.oceano,
     sections,
     total: round2(total),
     count: sections.reduce((t, s) => t + s.items.length, 0),
@@ -111,4 +118,4 @@ function pdfFileName(rep) {
   return `Nota_spese_${rep.month}_${who}.pdf`;
 }
 
-module.exports = { CATEGORIES, DEFAULT_SECTIONS, buildReport, recapText, recapHtml, money, cleanName, round2, pdfFileName, esc };
+module.exports = { CATEGORIES, DEFAULT_SECTIONS, ACCENTS, SECTION_COLORS, PRINT_COLORS, buildReport, recapText, recapHtml, money, cleanName, round2, pdfFileName, esc };

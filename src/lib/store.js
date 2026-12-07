@@ -3,7 +3,7 @@
 
 const { TableClient, odata } = require('@azure/data-tables');
 const { BlobServiceClient } = require('@azure/storage-blob');
-const { DEFAULT_SECTIONS } = require('./report');
+const { DEFAULT_SECTIONS, CATEGORIES, SECTION_COLORS, ACCENTS } = require('./report');
 
 const CONTAINER = 'scontrini';
 let ready = null;
@@ -102,17 +102,35 @@ async function deletePhoto(name) {
 function defaultProfile(user) {
   return {
     oid: user.oid, email: user.email, displayName: user.name, reportName: user.name,
-    sections: DEFAULT_SECTIONS.map((s) => ({ ...s, label: s.id === 'pers' ? `Spese ${user.name}`.slice(0, 40) : s.label })),
-    recipients: [], cc: [], sendDay: 1, autoSend: false, updatedAt: 0,
+    sections: [
+      { id: 'corp', label: 'Carta aziendale', color: 'oceano' },
+      { id: 'pers', label: 'Spese personali', color: 'ambra' },
+    ],
+    categories: [...CATEGORIES],
+    theme: { accent: 'oceano', mode: 'auto' },
+    recipients: [], cc: [], sendDay: 1, autoSend: false, onboarded: false, updatedAt: 0,
   };
 }
 
+function normalizeSections(list) {
+  return (list && list.length ? list : DEFAULT_SECTIONS).map((s, i) => ({
+    id: s.id, label: s.label, color: SECTION_COLORS.includes(s.color) ? s.color : SECTION_COLORS[i % SECTION_COLORS.length],
+  }));
+}
+
 function toProfile(e) {
-  const parse = (v, d) => { try { return JSON.parse(v); } catch { return d; } };
+  const parse = (v, d) => { try { return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const theme = parse(e.theme, {});
   return {
     oid: e.rowKey, email: e.email, displayName: e.displayName, reportName: e.reportName,
-    sections: parse(e.sections, DEFAULT_SECTIONS), recipients: parse(e.recipients, []), cc: parse(e.cc, []),
-    sendDay: Number(e.sendDay) || 1, autoSend: !!e.autoSend, updatedAt: Number(e.updatedAt) || 0,
+    sections: normalizeSections(parse(e.sections, DEFAULT_SECTIONS)),
+    categories: parse(e.categories, null) || [...CATEGORIES],
+    theme: { accent: ACCENTS.includes(theme.accent) ? theme.accent : 'oceano', mode: ['auto', 'light', 'dark'].includes(theme.mode) ? theme.mode : 'auto' },
+    recipients: parse(e.recipients, []), cc: parse(e.cc, []),
+    sendDay: Number(e.sendDay) || 1, autoSend: !!e.autoSend,
+    // profiles created before onboarding existed count as already set up
+    onboarded: e.onboarded === undefined ? true : !!e.onboarded,
+    updatedAt: Number(e.updatedAt) || 0,
   };
 }
 
@@ -138,8 +156,9 @@ async function saveProfile(p) {
   const c = await init();
   await c.profiles.upsertEntity({
     partitionKey: 'profile', rowKey: p.oid, email: p.email, displayName: p.displayName, reportName: p.reportName,
-    sections: JSON.stringify(p.sections), recipients: JSON.stringify(p.recipients), cc: JSON.stringify(p.cc),
-    sendDay: p.sendDay, autoSend: !!p.autoSend, updatedAt: Date.now(),
+    sections: JSON.stringify(p.sections), categories: JSON.stringify(p.categories), theme: JSON.stringify(p.theme),
+    recipients: JSON.stringify(p.recipients), cc: JSON.stringify(p.cc),
+    sendDay: p.sendDay, autoSend: !!p.autoSend, onboarded: !!p.onboarded, updatedAt: Date.now(),
   }, 'Replace');
   return p;
 }

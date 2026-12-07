@@ -3,7 +3,7 @@ const { app } = require('@azure/functions');
 const crypto = require('crypto');
 const { getUser, HttpError } = require('../lib/auth');
 const store = require('../lib/store');
-const { buildReport, CATEGORIES, cleanName, round2, pdfFileName } = require('../lib/report');
+const { buildReport, cleanName, round2, pdfFileName, ACCENTS, SECTION_COLORS } = require('../lib/report');
 const { isMonth, isDate, romeToday } = require('../lib/dates');
 const { readReceipt, configured: ocrConfigured } = require('../lib/ocr');
 const { buildPdf } = require('../lib/pdf');
@@ -41,7 +41,7 @@ function validateReceipt(body, profile) {
   if (!(amount > 0) || amount > 100000) throw new HttpError(400, 'Inserisci un importo valido.');
   if (!isDate(body.date)) throw new HttpError(400, 'Inserisci una data valida.');
   if (!sectionIds(profile).includes(body.section)) throw new HttpError(400, 'Scegli una sezione.');
-  const category = CATEGORIES.includes(body.category) ? body.category : 'Altro';
+  const category = profile.categories.includes(body.category) ? body.category : (profile.categories.includes('Altro') ? 'Altro' : profile.categories[0]);
   return { merchant, amount, date: body.date, month: body.date.slice(0, 7), section: body.section, category };
 }
 
@@ -52,7 +52,7 @@ app.http('me', {
     const profile = await store.getProfile(user);
     return json({
       user: { name: user.name, email: user.email, isAdmin: user.isAdmin },
-      profile, categories: CATEGORIES, today: romeToday().iso,
+      profile, today: romeToday().iso, palette: { accents: ACCENTS, sectionColors: SECTION_COLORS },
       features: { ocr: ocrConfigured(), mail: mailConfigured() },
     });
   }),
@@ -63,24 +63,50 @@ app.http('settings', {
   handler: route(async (req, ctx, user) => {
     const b = await readJson(req);
     const p = await store.getProfile(user);
-    const reportName = cleanName(b.reportName) || user.name;
-    const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((s) => String(s).trim().toLowerCase()).filter(Boolean);
-    const recipients = list(b.recipients).slice(0, 10);
-    const cc = list(b.cc).slice(0, 10);
-    for (const a of [...recipients, ...cc]) if (!EMAIL_RE.test(a)) throw new HttpError(400, `Indirizzo email non valido: ${a}`);
-    const sendDay = Math.trunc(Number(b.sendDay));
-    if (!(sendDay >= 1 && sendDay <= 28)) throw new HttpError(400, 'Il giorno di invio va da 1 a 28.');
-    if (b.autoSend && !recipients.length) throw new HttpError(400, 'Per l\'invio automatico serve almeno un destinatario.');
-    const incoming = Array.isArray(b.sections) ? b.sections : [];
-    const sections = [];
-    for (const s of incoming.slice(0, 6)) {
-      const label = cleanName(s.label).slice(0, 40);
-      if (!label) continue;
-      const id = /^[a-z0-9]{2,12}$/.test(s.id || '') ? s.id : crypto.randomBytes(4).toString('hex');
-      if (!sections.some((x) => x.id === id)) sections.push({ id, label });
+    const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+    const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+
+    if (has('reportName')) p.reportName = cleanName(b.reportName) || user.name;
+    if (has('recipients')) p.recipients = list(b.recipients).slice(0, 10);
+    if (has('cc')) p.cc = list(b.cc).slice(0, 10);
+    for (const a of [...p.recipients, ...p.cc]) if (!EMAIL_RE.test(a)) throw new HttpError(400, `Indirizzo email non valido: ${a}`);
+    if (has('sendDay')) {
+      const d = Math.trunc(Number(b.sendDay));
+      if (!(d >= 1 && d <= 28)) throw new HttpError(400, 'Il giorno di invio va da 1 a 28.');
+      p.sendDay = d;
     }
-    if (!sections.length) throw new HttpError(400, 'Serve almeno una sezione.');
-    Object.assign(p, { reportName, recipients, cc, sendDay, autoSend: !!b.autoSend, sections });
+    if (has('autoSend')) p.autoSend = !!b.autoSend;
+    if (p.autoSend && !p.recipients.length) throw new HttpError(400, 'Per l\'invio automatico serve almeno un destinatario.');
+
+    if (has('sections')) {
+      const sections = [];
+      for (const s of (Array.isArray(b.sections) ? b.sections : []).slice(0, 6)) {
+        const label = cleanName(s.label).slice(0, 40);
+        if (!label) continue;
+        const id = /^[a-z0-9]{2,12}$/.test(s.id || '') ? s.id : crypto.randomBytes(4).toString('hex');
+        const color = SECTION_COLORS.includes(s.color) ? s.color : SECTION_COLORS[sections.length % SECTION_COLORS.length];
+        if (!sections.some((x) => x.id === id)) sections.push({ id, label, color });
+      }
+      if (!sections.length) throw new HttpError(400, 'Serve almeno una sezione.');
+      p.sections = sections;
+    }
+    if (has('categories')) {
+      const cats = [];
+      for (const c of (Array.isArray(b.categories) ? b.categories : []).slice(0, 20)) {
+        const v = cleanName(c).slice(0, 30);
+        if (v && !cats.some((x) => x.toLowerCase() === v.toLowerCase())) cats.push(v);
+      }
+      if (!cats.length) throw new HttpError(400, 'Serve almeno una categoria.');
+      p.categories = cats;
+    }
+    if (has('theme')) {
+      const t = b.theme || {};
+      p.theme = {
+        accent: ACCENTS.includes(t.accent) ? t.accent : p.theme.accent,
+        mode: ['auto', 'light', 'dark'].includes(t.mode) ? t.mode : p.theme.mode,
+      };
+    }
+    if (has('onboarded')) p.onboarded = !!b.onboarded;
     await store.saveProfile(p);
     return json({ profile: p });
   }),
