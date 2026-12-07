@@ -5,9 +5,9 @@
   --bg:#f3f4f7; --surface:#ffffff; --surface-2:#f7f8fa; --ink:#141a22; --muted:#5f6b78; --line:#e3e7ec;
   --danger:#c0362c; --ok:#12855f; --shadow:0 1px 2px rgb(20 26 34/.06),0 6px 20px rgb(20 26 34/.06);
   --acc:var(--col-oceano);
-  --acc-soft:color-mix(in srgb,var(--acc) 12%,var(--surface));
+  --acc-soft:var(--surface-2);
   --acc-ink:#fff;
-  --hero-bg:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 70%,#000));
+  --hero-bg:var(--acc);
   --hero-ink:#fff; --hero-muted:rgb(255 255 255/.78);
   --radius:18px;
   --f-body:"Manrope",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
@@ -19,7 +19,7 @@
   --bg:#0e1217; --surface:#171c23; --surface-2:#1d232b; --ink:#e9edf2; --muted:#98a3b0; --line:#28303a;
   --danger:#ff8a80; --ok:#43c595; --shadow:0 1px 2px rgb(0 0 0/.3);
   --acc-ink:#0e1217;
-  --hero-bg:linear-gradient(135deg,color-mix(in srgb,var(--acc) 34%,var(--surface)),color-mix(in srgb,var(--acc) 14%,var(--surface)));
+  --hero-bg:var(--surface-2);
   --hero-ink:var(--ink); --hero-muted:var(--muted);
   color-scheme:dark}}
 :root[data-theme="dark"]{
@@ -28,9 +28,17 @@
   --bg:#0e1217; --surface:#171c23; --surface-2:#1d232b; --ink:#e9edf2; --muted:#98a3b0; --line:#28303a;
   --danger:#ff8a80; --ok:#43c595; --shadow:0 1px 2px rgb(0 0 0/.3);
   --acc-ink:#0e1217;
-  --hero-bg:linear-gradient(135deg,color-mix(in srgb,var(--acc) 34%,var(--surface)),color-mix(in srgb,var(--acc) 14%,var(--surface)));
+  --hero-bg:var(--surface-2);
   --hero-ink:var(--ink); --hero-muted:var(--muted);
   color-scheme:dark}
+
+@supports (color: color-mix(in srgb, red 50%, blue)){
+  :root{--acc-soft:color-mix(in srgb,var(--acc) 12%,var(--surface));
+    --hero-bg:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 70%,#000))}
+  :root[data-theme="dark"]{--hero-bg:linear-gradient(135deg,color-mix(in srgb,var(--acc) 34%,var(--surface)),color-mix(in srgb,var(--acc) 14%,var(--surface)))}
+}
+@supports (color: color-mix(in srgb, red 50%, blue)){@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --hero-bg:linear-gradient(135deg,color-mix(in srgb,var(--acc) 34%,var(--surface)),color-mix(in srgb,var(--acc) 14%,var(--surface)))}}}
 
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -97,7 +105,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .group-h{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;color:var(--muted);margin:8px 4px 0;text-transform:uppercase;letter-spacing:.05em}
 .card{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px 10px 10px;box-shadow:var(--shadow);transition:transform .12s}
 .card:active{transform:scale(.99)}
-.thumb{position:relative;width:52px;height:52px;border-radius:13px;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,var(--surface));display:grid;place-items:center;color:var(--c)}
+.thumb{position:relative;width:52px;height:52px;border-radius:13px;overflow:hidden;background:var(--surface-2);background:color-mix(in srgb,var(--c) 14%,var(--surface));display:grid;place-items:center;color:var(--c)}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .badge{position:absolute;left:4px;top:4px;z-index:1;background:var(--c);color:#fff;font:600 11px/1 var(--f-mono);padding:3px 5px;border-radius:7px}
 :root[data-theme="dark"] .badge{color:#0e1217}
@@ -152,7 +160,7 @@ input[type=text],input:not([type]),input[type=date],input[type=email],select{wid
 input:focus,select:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 .seg{display:flex;gap:8px;flex-wrap:wrap}
 .seg button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--surface);font-weight:700}
-.seg button[aria-pressed="true"]{border-color:var(--c,var(--acc));background:color-mix(in srgb,var(--c,var(--acc)) 12%,var(--surface));color:var(--ink)}
+.seg button[aria-pressed="true"]{border-color:var(--c,var(--acc));background:var(--surface-2);background:color-mix(in srgb,var(--c,var(--acc)) 12%,var(--surface));color:var(--ink)}
 .namepreview{white-space:pre-line;font-family:var(--f-mono);font-size:13px;background:var(--surface-2);border-radius:13px;padding:12px 14px;color:var(--muted)}
 .namepreview b{color:var(--ink);font-weight:600}
 

@@ -26,7 +26,7 @@ app.http('static', {
       data = await fs.readFile(target);
     }
     const ext = path.extname(target);
-    const cache = ext === '.html' || rel === 'sw.js' ? 'no-cache' : 'public, max-age=3600';
+    const cache = ['.html', '.js', '.css', '.webmanifest'].includes(ext) ? 'no-cache' : 'public, max-age=3600';
     return { status: 200, body: data, headers: { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': cache,
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' } };
   },

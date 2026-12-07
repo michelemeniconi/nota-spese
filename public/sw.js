@@ -1,7 +1,7 @@
 // Keeps the app shell available so the home-screen icon opens instantly.
 // API calls and sign-in are never cached.
-const CACHE = 'nota-spese-v1';
-const SHELL = ['/', '/app.js', '/styles.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
+const CACHE = 'nota-spese-v3';
+const SHELL = ['/', '/app.js?v=3', '/styles.css?v=3', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
